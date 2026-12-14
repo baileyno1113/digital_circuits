@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数字电子技术基础 课件管理器</title>
+<style>
+:root{font-family:"Microsoft YaHei",system-ui,sans-serif;color:#e4edff;background:#0b1120}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:minmax(245px,290px) minmax(0,1fr)}
+aside{background:#0c1426;color:#e4edff;padding:23px 15px;overflow:auto;max-height:100vh;position:sticky;top:0}
+.brand{color:#90b8ff;font-size:.85rem;margin:0 8px 6px}
+h1{font-size:1.4rem;margin:0 8px 19px}
+input,select,button,a.action{font:inherit;border-radius:7px;padding:8px 10px}
+input{width:100%;background:#172846;color:white;border:1px solid #47628f}
+input::placeholder{color:#aabedc}
+button,select,a.action{background:#172846;color:#e4edff;border:1px solid #47628f}
+button:not(:disabled),a.action{cursor:pointer}
+button:disabled{opacity:.45}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #43b7b4;outline-offset:2px}
+aside h2{font-size:.85rem;font-weight:600;margin:20px 6px 8px;color:#90b8ff}
+ul{list-style:none;margin:0;padding:0}
+.chapter,.saved{width:100%;border:0;background:transparent;color:inherit;text-align:left;line-height:1.4}
+.chapter:hover,.saved:hover{background:#172846}
+.chapter[aria-current=true]{background:#2458ac;color:#fff;font-weight:700}
+.empty{font-size:.82rem;color:#aabedc;margin:7px}
+.workspace{min-width:0;display:flex;flex-direction:column;min-height:100vh}
+.top{background:#101b30;border-bottom:1px solid #2b4167;padding:16px clamp(12px,3vw,35px);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.top h2{font-size:clamp(1rem,2.6vw,1.45rem);margin:0}
+.actions,.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+a.action{text-decoration:none}
+#bookmark[aria-pressed=true]{background:#214d94;border-color:#76a7ff}
+.viewer{display:flex;align-items:center;justify-content:center;flex:1;padding:16px;min-height:0;background:#080d17}
+.viewer img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(100vh - 215px);object-fit:contain;background:#fff;box-shadow:0 8px 26px #0c142626}
+.controls{padding:11px;justify-content:center;background:#101b30;border-top:1px solid #2b4167}
+#count{min-width:75px;text-align:center;font-variant-numeric:tabular-nums}
+#status{font-size:.85rem;color:#ffb4a3}
+.viewer{flex-direction:column;gap:10px}
+.slide-frame{position:relative;max-width:100%;flex:none}
+.ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden}
+.ink.ready{visibility:visible}
+.ink.drawing{pointer-events:auto;touch-action:none;cursor:crosshair}
+.ink-toolbar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+#pen[aria-pressed=true]{background:#2458ac;color:white}
+#exitFullscreen{display:none}
+.viewer:fullscreen{background:#050911;padding:10px;overflow:auto;justify-content:safe center}
+.viewer:fullscreen #exitFullscreen{display:inline-block}
+.viewer:fullscreen img{max-height:calc(100dvh - 105px)}
+@media(max-width:720px){
+ body{display:block}
+ aside{position:static;max-height:none}
+ #chapterList{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));max-height:12rem;overflow:auto}
+ .workspace{min-height:55vh}
+ .viewer img{max-height:68vh}
+}
+
+:root{color-scheme:dark}
+:focus-visible{outline:2px solid #90b8ff;outline-offset:2px}
+</style>
+</head>
+<body>
+<aside aria-label="课件目录">
+<p class="brand">数字电子技术基础 第五版</p>
+<h1>课件管理器</h1>
+<input id="search" type="search" aria-label="搜索章节" placeholder="搜索章节名称或章号">
+<h2>章节目录</h2>
+<ul id="chapterList"></ul>
+<h2>书签</h2>
+<ul id="savedList"></ul>
+</aside>
+<main class="workspace">
+<header class="top">
+<h2 id="title"></h2>
+<div class="actions">
+<button id="bookmark" aria-pressed="false">添加书签</button>
+<a id="download" class="action" download>下载 PPT</a>
+</div>
+</header>
+<div class="viewer" id="viewer">
+<div class="ink-toolbar" role="group" aria-label="课堂批注">
+<button id="pen" aria-pressed="false">画笔</button>
+<label>颜色 <select id="inkColor"><option value="#c91b36">红色</option><option value="#004bce">蓝色</option><option value="#151922">黑色</option><option value="#167044">绿色</option></select></label>
+<label>粗细 <select id="inkWidth"><option value="3">细</option><option value="5" selected>中</option><option value="9">粗</option></select></label>
+<button id="undoInk" disabled>撤销一笔</button>
+<button id="clearInk" disabled>清空本页</button>
+<button id="exitFullscreen">退出全屏</button>
+</div>
+<div class="slide-frame">
+<img id="slide" alt="课件幻灯片" draggable="false">
+<svg id="ink" class="ink" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+</div>
+</div>
+<div class="controls" aria-label="幻灯片控制">
+<button id="prev">上一页</button>
+<span id="count" aria-live="polite"></span>
+<button id="next">下一页</button>
+<label>跳页 <select id="pages"></select></label>
+<button id="fullscreen">全屏</button>
+<span id="status" role="status"></span>
+</div>
+</main>
+<script>
+const decks = [{"file":"第一章_数制和码制.ppt","title":"第一章 数制和码制","pages":23},{"file":"第二章_逻辑代数基础.ppt","title":"第二章 逻辑代数基础","pages":80},{"file":"第三章_门电路.ppt","title":"第三章 门电路","pages":95},{"file":"第四章_组合逻辑电路.ppt","title":"第四章 组合逻辑电路","pages":117},{"file":"第五章_触发器.ppt","title":"第五章 触发器","pages":30},{"file":"第六章_时序逻辑电路.ppt","title":"第六章 时序逻辑电路","pages":65},{"file":"第七章_半导体存储器.ppt","title":"第七章 半导体存储器","pages":32},{"file":"第八章_可编程逻辑器件.ppt","title":"第八章 可编程逻辑器件","pages":30},{"file":"第九章_硬件描述.ppt","title":"第九章 硬件描述","pages":4},{"file":"第十章_脉冲波形的产生和整形.ppt","title":"第十章 脉冲波形的产生和整形","pages":48}];
+const get = id => document.getElementById(id);
+const search = get('search');
+const chapterList = get('chapterList');
+const savedList = get('savedList');
+const pages = get('pages');
+const slide = get('slide');
+const bookmark = get('bookmark');
+const status = get('status');
+const viewer = get('viewer');
+const storageKey = 'digital-electronics-manager-v1';
+let state = { chapter: 0, positions: {}, bookmarks: [] };
+try {
+  const saved = localStorage.getItem(storageKey);
+  if (saved) state = JSON.parse(saved);
+} catch {
+  status.textContent = '当前浏览器无法读取本地进度。';
+}
+function persist() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+  } catch {
+    status.textContent = '当前浏览器无法保存本地进度。';
+  }
+}
+if (!state.chapterFourCoverAdded) {
+  if (Number.isInteger(state.positions[3])) state.positions[3] += 1;
+  state.bookmarks.forEach(item => {
+    if (item.chapter === 3) item.page += 1;
+  });
+  state.chapterFourCoverAdded = true;
+}
+let chapter = decks[state.chapter] ? state.chapter : 0;
+let page = 0;
+state.ink ??= {};
+const ink = get('ink');
+const pen = get('pen');
+let inkKey;
+let activeStroke;
+let slideReady = false;
+
+function updateInkControls() {
+  const canDraw = slideReady && pen.getAttribute('aria-pressed') === 'true';
+  pen.disabled = !slideReady;
+  ink.classList.toggle('ready', slideReady);
+  ink.classList.toggle('drawing', canDraw);
+  const hasInk = Boolean(state.ink[inkKey]?.length);
+  get('undoInk').disabled = !hasInk;
+  get('clearInk').disabled = !hasInk;
+}
+function drawStroke(stroke) {
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  const [first, ...rest] = stroke.points;
+  path.setAttribute('d', 'M' + first + ' L' + first + rest.map(point => ' L' + point).join(''));
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', stroke.color);
+  path.setAttribute('stroke-width', stroke.width);
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  path.setAttribute('vector-effect', 'non-scaling-stroke');
+  ink.append(path);
+  return path;
+}
+function renderInk() {
+  ink.replaceChildren();
+  (state.ink[inkKey] ?? []).forEach(drawStroke);
+  updateInkControls();
+}
+function inkPoint(event) {
+  const rect = ink.getBoundingClientRect();
+  const normalize = (offset, size) => Math.round(Math.max(0, Math.min(1000, offset / size * 1000)));
+  return [normalize(event.clientX - rect.left, rect.width), normalize(event.clientY - rect.top, rect.height)];
+}
+function finishStroke() {
+  if (!activeStroke) return;
+  const { pointerId, stroke } = activeStroke;
+  activeStroke = null;
+  if (ink.hasPointerCapture(pointerId)) ink.releasePointerCapture(pointerId);
+  (state.ink[inkKey] ??= []).push(stroke);
+  persist();
+  updateInkControls();
+}
+pen.onclick = () => {
+  finishStroke();
+  pen.setAttribute('aria-pressed', String(pen.getAttribute('aria-pressed') !== 'true'));
+  updateInkControls();
+};
+ink.onpointerdown = event => {
+  if (activeStroke || event.button !== 0) return;
+  event.preventDefault();
+  const stroke = { color: get('inkColor').value, width: get('inkWidth').value, points: [inkPoint(event)] };
+  ink.setPointerCapture(event.pointerId);
+  activeStroke = { pointerId: event.pointerId, stroke, path: drawStroke(stroke) };
+};
+function extendStroke(event) {
+  if (activeStroke?.pointerId !== event.pointerId) return;
+  const { stroke, path } = activeStroke;
+  const point = inkPoint(event);
+  if (String(point) === String(stroke.points.at(-1))) return;
+  stroke.points.push(point);
+  path.setAttribute('d', path.getAttribute('d') + ' L' + point);
+}
+ink.onpointermove = extendStroke;
+ink.onpointerup = event => {
+  if (activeStroke?.pointerId !== event.pointerId) return;
+  extendStroke(event);
+  finishStroke();
+};
+ink.onpointercancel = ink.onlostpointercapture = event => {
+  if (activeStroke?.pointerId === event.pointerId) finishStroke();
+};
+get('undoInk').onclick = () => {
+  finishStroke();
+  state.ink[inkKey]?.pop();
+  if (!state.ink[inkKey]?.length) delete state.ink[inkKey];
+  persist();
+  renderInk();
+};
+get('clearInk').onclick = () => {
+  finishStroke();
+  if (!confirm('清空本页的全部批注？')) return;
+  delete state.ink[inkKey];
+  persist();
+  renderInk();
+};
+
+function listButton(label, className, action, list) {
+  const item = document.createElement('li');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.textContent = label;
+  button.onclick = action;
+  item.append(button);
+  list.append(item);
+  return button;
+}
+function emptyItem(list, message) {
+  const item = document.createElement('li');
+  item.className = 'empty';
+  item.textContent = message;
+  list.append(item);
+}
+function renderChapters() {
+  const keyword = search.value.trim();
+  chapterList.replaceChildren();
+  decks.forEach((deck, index) => {
+    if (keyword && !deck.title.includes(keyword) && keyword !== String(index + 1)) return;
+    const button = listButton(deck.title, 'chapter', () => openChapter(index), chapterList);
+    if (index === chapter) {
+      button.setAttribute('aria-current', 'true');
+      button.id = 'currentChapter';
+    }
+  });
+  if (!chapterList.children.length) emptyItem(chapterList, '没有匹配的章节');
+}
+function renderBookmarks() {
+  savedList.replaceChildren();
+  state.bookmarks.forEach(item => {
+    const deck = decks[item.chapter];
+    const label = deck.title + ' 第 ' + (item.page + 1) + ' 页';
+    listButton(label, 'saved', () => openChapter(item.chapter, item.page, 'saved'), savedList);
+  });
+  if (!savedList.children.length) emptyItem(savedList, '暂无书签');
+}
+function bookmarkIndex() {
+  return state.bookmarks.findIndex(item => item.chapter === chapter && item.page === page);
+}
+function renderBookmarkButton() {
+  const saved = bookmarkIndex() !== -1;
+  bookmark.textContent = saved ? '移除书签' : '添加书签';
+  bookmark.setAttribute('aria-pressed', String(saved));
+}
+function show(index) {
+  const deck = decks[chapter];
+  page = Math.max(0, Math.min(deck.pages - 1, index));
+  finishStroke();
+  inkKey = chapter + '/' + page;
+  const source = '课件预览资源/' + (chapter + 1) + '/' + (page + 1) + '.png';
+  if (slide.getAttribute('src') !== source) {
+    slideReady = false;
+    slide.src = source;
+  }
+  renderInk();
+  slide.alt = deck.title + '，第 ' + (page + 1) + ' 页';
+  pages.value = page;
+  get('count').textContent = (page + 1) + ' / ' + deck.pages;
+  get('prev').disabled = page === 0;
+  get('next').disabled = page === deck.pages - 1;
+  state.positions[chapter] = page;
+  persist();
+  renderBookmarkButton();
+}
+function openChapter(index, target = state.positions[index] ?? 0, fromBookmark = '') {
+  const restoreFocus = !fromBookmark && document.activeElement?.classList.contains('chapter');
+  chapter = index;
+  state.chapter = index;
+  const deck = decks[index];
+  get('title').textContent = deck.title;
+  const download = get('download');
+  download.href = encodeURIComponent(deck.file);
+  download.download = deck.file;
+  pages.replaceChildren();
+  for (let i = 0; i < deck.pages; i++) pages.add(new Option('第 ' + (i + 1) + ' 页', i));
+  renderChapters();
+  if (restoreFocus) get('currentChapter')?.focus();
+  show(target);
+}
+
+search.oninput = renderChapters;
+pages.onchange = () => show(Number(pages.value));
+get('prev').onclick = () => show(page - 1);
+get('next').onclick = () => show(page + 1);
+bookmark.onclick = () => {
+  const index = bookmarkIndex();
+  if (index === -1) state.bookmarks.push({ chapter, page });
+  else state.bookmarks.splice(index, 1);
+  persist();
+  renderBookmarks();
+  renderBookmarkButton();
+};
+slide.onerror = () => { slideReady = false; updateInkControls(); status.textContent = '无法读取幻灯片，请检查课件预览资源文件夹。'; };
+slide.onload = () => {
+  slideReady = true;
+  updateInkControls();
+  if (status.textContent.startsWith('无法读取幻灯片')) status.textContent = '';
+};
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await viewer.requestFullscreen();
+  } catch {
+    status.textContent = '无法进入全屏，请试试浏览器的 F11。';
+  }
+}
+get('fullscreen').onclick = toggleFullscreen;
+get('exitFullscreen').onclick = toggleFullscreen;
+document.addEventListener('keydown', event => {
+  if (event.target.matches('input, select') || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    show(page - 1);
+  } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+    event.preventDefault();
+    show(page + 1);
+  } else if (event.key.toLowerCase() === 'f' && !event.repeat) {
+    toggleFullscreen();
+  }
+});
+renderBookmarks();
+openChapter(chapter);
+</script>
+</body>
+</html>

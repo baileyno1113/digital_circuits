@@ -1,0 +1,98 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>数字电子技术基础 · 课件预览</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0b1120;color:#e4edff;font:16px system-ui,sans-serif}header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:#101b30}header{border-bottom:1px solid #2b4167;flex-wrap:wrap}main{display:grid;place-items:center;padding:12px;min-height:70vh}img{display:block;max-width:100%;max-height:78vh;width:auto;height:auto;background:white;box-shadow:0 4px 20px #0008}nav{justify-content:center}button,select{font:inherit;padding:7px 12px;border:1px solid #47628f;border-radius:6px;background:#172846;color:inherit}button:disabled{opacity:.45}button:enabled{cursor:pointer}:fullscreen body{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#080d17;color:white}
+:fullscreen header,:fullscreen nav{background:#101b30;border-color:#2b4167}
+:fullscreen button,:fullscreen select{background:#101b30;color:white}
+:fullscreen main{min-height:0;overflow:hidden}
+:fullscreen img{width:100%;height:100%;max-height:100%;object-fit:contain;background:transparent;box-shadow:none}
+:fullscreen body{display:block;height:100dvh;overflow:hidden}
+:fullscreen header,:fullscreen nav{display:none}
+:fullscreen main{position:relative;display:block;width:100vw;height:100dvh;padding:0;overflow:hidden}
+:fullscreen img{position:absolute;inset:0;width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;object-fit:contain;object-position:center}
+main [hidden]{display:none}
+header div{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+header select{max-width:100%}
+header a{color:#90b8ff;text-underline-offset:3px}
+@media(max-width:600px){header,nav{padding:10px}nav{flex-wrap:wrap}main{min-height:55vh}}
+
+:root{color-scheme:dark}
+:focus-visible{outline:2px solid #90b8ff;outline-offset:2px}
+</style>
+<header><strong>数字电子技术基础</strong><div><label>章节 <select id="chapters"></select></label><label>页码目录 <select id="pages"></select></label><a id="ppt" download>下载 PPT</a></div></header>
+<main>
+<img id="slide" alt="课件幻灯片">
+</main>
+<nav aria-label="翻页"><button id="prev">上一页</button><span id="count" aria-live="polite"></span><button id="next">下一页</button><button id="fullscreen" type="button">全屏</button><span id="fullscreen-status" role="status"></span></nav>
+<script>
+const decks = [{"file":"第一章_数制和码制.ppt","title":"第一章 · 数制和码制","pages":23},{"file":"第二章_逻辑代数基础.ppt","title":"第二章 · 逻辑代数基础","pages":80},{"file":"第三章_门电路.ppt","title":"第三章 · 门电路","pages":95},{"file":"第四章_组合逻辑电路.ppt","title":"第四章 · 组合逻辑电路","pages":117},{"file":"第五章_触发器.ppt","title":"第五章 · 触发器","pages":30},{"file":"第六章_时序逻辑电路.ppt","title":"第六章 · 时序逻辑电路","pages":65},{"file":"第七章_半导体存储器.ppt","title":"第七章 · 半导体存储器","pages":32},{"file":"第八章_可编程逻辑器件.ppt","title":"第八章 · 可编程逻辑器件","pages":30},{"file":"第九章_硬件描述.ppt","title":"第九章 · 硬件描述","pages":4},{"file":"第十章_脉冲波形的产生和整形.ppt","title":"第十章 · 脉冲波形的产生和整形","pages":48}];
+const chapters = document.querySelector('#chapters');
+const pages = document.querySelector('#pages');
+const slide = document.querySelector('#slide');
+const prev = document.querySelector('#prev');
+const next = document.querySelector('#next');
+const count = document.querySelector('#count');
+const ppt = document.querySelector('#ppt');
+let chapterIndex = 0;
+let page = 0;
+
+decks.forEach((deck, index) => chapters.add(new Option(deck.title, index)));
+
+function show(index) {
+  const deck = decks[chapterIndex];
+  page = Math.min(deck.pages - 1, Math.max(0, index));
+  slide.src = '课件预览资源/' + (chapterIndex + 1) + '/' + (page + 1) + '.png';
+  slide.alt = deck.title + '，第 ' + (page + 1) + ' 页';
+  pages.value = page;
+  count.textContent = (page + 1) + ' / ' + deck.pages;
+  prev.disabled = page === 0;
+  next.disabled = page === deck.pages - 1;
+}
+
+function openChapter(index) {
+  chapterIndex = index;
+  const deck = decks[index];
+  chapters.value = index;
+  ppt.href = encodeURIComponent(deck.file);
+  ppt.download = deck.file;
+  pages.replaceChildren();
+  for (let i = 0; i < deck.pages; i++) {
+    pages.add(new Option('第 ' + (i + 1) + ' 页', i));
+  }
+  show(0);
+}
+
+chapters.onchange = () => openChapter(Number(chapters.value));
+pages.onchange = () => show(Number(pages.value));
+prev.onclick = () => show(page - 1);
+next.onclick = () => show(page + 1);
+document.addEventListener('keydown', event => {
+  if (event.target === pages || event.target === chapters) return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    show(page - 1);
+  }
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+    event.preventDefault();
+    show(page + 1);
+  }
+});
+
+const fullscreen = document.querySelector('#fullscreen');
+const fullscreenStatus = document.querySelector('#fullscreen-status');
+async function toggleFullscreen(){
+  try {
+    fullscreenStatus.textContent='';
+    if(document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    fullscreenStatus.textContent='无法进入全屏，请试试浏览器的 F11。';
+  }
+}
+fullscreen.addEventListener('click',toggleFullscreen);
+document.addEventListener('fullscreenchange',()=>{
+  fullscreen.textContent=document.fullscreenElement ? '退出全屏' : '全屏';
+});
+document.addEventListener('keydown',event=>{
+  if(event.key.toLowerCase()==='f' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && event.target!==pages && event.target!==chapters) toggleFullscreen();
+});
+openChapter(0);
+</script></html>
